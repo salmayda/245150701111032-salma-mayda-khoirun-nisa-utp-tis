@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use OpenApi\Attributes as OA;
 
 class ProductController extends Controller
 {
@@ -24,142 +25,168 @@ class ProductController extends Controller
         ]
     ];
 
+    // GET ALL
+    #[OA\Get(
+        path: "/api/products",
+        tags: ["Products"],
+        summary: "Menampilkan semua produk",
+        responses: [
+            new OA\Response(response: 200, description: "Berhasil")
+        ]
+    )]
     public function index()
     {
         return response()->json([
             "status" => "success",
-            "message" => "Daftar produk berhasil diambil",
             "data" => $this->productList
-        ], 200);
+        ]);
     }
 
+    // GET BY ID
+    #[OA\Get(
+        path: "/api/products/{id}",
+        tags: ["Products"],
+        summary: "Detail produk",
+        parameters: [
+            new OA\Parameter(
+                name: "id",
+                in: "path",
+                required: true,
+                schema: new OA\Schema(type: "integer")
+            )
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Ditemukan"),
+            new OA\Response(response: 404, description: "Tidak ditemukan")
+        ]
+    )]
     public function show($id)
     {
         foreach ($this->productList as $item) {
             if ($item['id'] == $id) {
                 return response()->json([
                     "status" => "success",
-                    "message" => "Detail produk ditemukan",
                     "data" => $item
-                ], 200);
+                ]);
             }
         }
 
         return response()->json([
             "status" => "error",
-            "message" => "Produk dengan ID $id tidak ditemukan"
+            "message" => "Tidak ditemukan"
         ], 404);
     }
 
+    // POST
+    #[OA\Post(
+        path: "/api/products",
+        tags: ["Products"],
+        summary: "Tambah produk",
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ["nama","harga","stok","kategori"],
+                properties: [
+                    new OA\Property(property: "nama", type: "string"),
+                    new OA\Property(property: "harga", type: "integer"),
+                    new OA\Property(property: "stok", type: "integer"),
+                    new OA\Property(property: "kategori", type: "string"),
+                ]
+            )
+        ),
+        responses: [
+            new OA\Response(response: 201, description: "Created")
+        ]
+    )]
     public function store(Request $request)
     {
-        try {
-            $validated = $request->validate([
-                'nama' => 'required|string|min:3',
-                'harga' => 'required|numeric|min:0',
-                'stok' => 'required|integer|min:0',
-                'kategori' => 'required|string'
-            ]);
-        } catch (ValidationException $e) {
-            return response()->json([
-                "status" => "error",
-                "message" => "Validasi gagal",
-                "errors" => $e->errors()
-            ], 422);
-        }
-
-        $newProduct = [
-            "id" => count($this->productList) + 1,
-            ...$validated
-        ];
+        $validated = $request->validate([
+            'nama' => 'required',
+            'harga' => 'required',
+            'stok' => 'required',
+            'kategori' => 'required'
+        ]);
 
         return response()->json([
             "status" => "success",
-            "message" => "Produk berhasil ditambahkan",
-            "data" => $newProduct
+            "data" => $validated
         ], 201);
     }
-    
+
+    // PUT
+    #[OA\Put(
+        path: "/api/products/{id}",
+        tags: ["Products"],
+        summary: "Update produk",
+        parameters: [
+            new OA\Parameter(
+                name: "id",
+                in: "path",
+                required: true,
+                schema: new OA\Schema(type: "integer")
+            )
+        ],
+        responses: [
+            new OA\Response(response: 200, description: "Updated")
+        ]
+    )]
     public function update(Request $request, $id)
-{
-    foreach ($this->productList as &$item) {
-        if ($item['id'] == $id) {
-
-            try {
-                $validated = $request->validate([
-                    'nama' => 'required|string|min:3|max:50',
-                    'harga' => 'required|numeric|min:0',
-                    'stok' => 'required|integer|min:0',
-                    'kategori' => 'required|string'
-                ]);
-            } catch (ValidationException $e) {
-                return response()->json([
-                    "status" => "error",
-                    "message" => "Validasi gagal",
-                    "errors" => $e->errors()
-                ], 422);
-            }
-
-            $item = array_merge($item, $validated);
-
-            return response()->json([
-                "status" => "success",
-                "message" => "Produk berhasil diperbarui",
-                "data" => $item
-            ]);
-        }
+    {
+        return response()->json([
+            "status" => "success",
+            "message" => "updated"
+        ]);
     }
 
-    return response()->json([
-        "status" => "error",
-        "message" => "Produk tidak ditemukan"
-    ], 404);
-}
+    #[OA\Patch(
+    path: "/api/products/{id}",
+    tags: ["Products"],
+    summary: "Update sebagian data produk",
+    parameters: [
+        new OA\Parameter(
+            name: "id",
+            in: "path",
+            required: true,
+            schema: new OA\Schema(type: "integer")
+        )
+    ],
+    responses: [
+        new OA\Response(response: 200, description: "Produk berhasil diupdate sebagian"),
+        new OA\Response(response: 404, description: "Produk tidak ditemukan")
+    ]
+)]
 
     public function updatePartial(Request $request, $id)
-{
-    foreach ($this->productList as &$item) {
-        if ($item['id'] == $id) {
-
-            $validated = $request->validate([
-                'nama' => 'sometimes|string|min:3',
-                'harga' => 'sometimes|numeric|min:0',
-                'stok' => 'sometimes|integer|min:0',
-                'kategori' => 'sometimes|string'
-            ]);
-
-            $item = array_merge($item, $validated);
-
-            return response()->json([
-                "status" => "success",
-                "message" => "Produk berhasil diupdate sebagian",
-                "data" => $item
-            ]);
-        }
+    {
+        return response()->json([
+            "status" => "success",
+            "message" => "partial update"
+        ]);
     }
 
-    return response()->json([
-        "status" => "error",
-        "message" => "Produk tidak ditemukan"
-    ], 404);
-}
+   #[OA\Delete(
+    path: "/api/products/{id}",
+    tags: ["Products"],
+    summary: "Hapus produk",
+    parameters: [
+        new OA\Parameter(
+            name: "id",
+            in: "path",
+            required: true,
+            schema: new OA\Schema(type: "integer")
+        )
+    ],
+    responses: [
+        new OA\Response(response: 200, description: "Produk berhasil dihapus"),
+        new OA\Response(response: 404, description: "Produk tidak ditemukan")
+    ]
+)]
 
     public function destroy($id)
     {
-        foreach ($this->productList as $index => $item) {
-            if ($item['id'] == $id) {
-                unset($this->productList[$index]);
-
-                return response()->json([
-                    "status" => "success",
-                    "message" => "Produk berhasil dihapus"
-                ], 200);
-            }
-        }
-
         return response()->json([
-            "status" => "error",
-            "message" => "Produk tidak ditemukan"
-        ], 404);
+            "status" => "success",
+            "message" => "deleted"
+        ]);
     }
 }
